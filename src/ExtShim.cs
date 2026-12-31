@@ -187,7 +187,7 @@ function esc(s) { return s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
 function urlMatch(p, u) {
   return (Array.isArray(p) ? p : [p]).some(function (x) {
     if (x === '<all_urls>') return /^(https?|file|ftp):/i.test(u);
-    var m = /^(\*|https?|file|ftp|wss?):\/\/([^\/]*)(\/.*)$/.exec(x);
+    var m = /^(\*|[a-z][a-z0-9+.-]*):\/\/([^\/]*)(\/.*)$/i.exec(x);
     if (!m) return false;
     var h = m[2], hre = h === '*' ? '[^/]*' : h.indexOf('*.') === 0 ? '(?:[^/]*\\.)?' + esc(h.slice(2)) : esc(h);
     return new RegExp('^' + (m[1] === '*' ? 'https?' : esc(m[1])) + ':\\/\\/' + hre + '(?::\\d+)?' + esc(m[3]).replace(/\\\*/g, '.*') + '$', 'i').test(u);
