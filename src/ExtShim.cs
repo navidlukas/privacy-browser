@@ -439,7 +439,8 @@ var cwRem = cw && cw.remove, ctRem = N.remove;
 var tell = function (m) { try { rt.sendMessage(m, function () { void rt.lastError; }); } catch (e) {} };
 if (cwRem) over(cw, 'remove', function (id) {
   tell({ __pb: 'closewin', id: id });
-  return new Promise(function (res) { try { var p = cwRem.call(cw, id, function () { void rt.lastError; res(); }); if (p && p.then) p.then(res, res); } catch (e) { res(); } });
+  // The page closes its own window first (the engine's close leaves an empty window behind); then the engine's close.
+  return new Promise(function (res) { setTimeout(function () { try { var p = cwRem.call(cw, id, function () { void rt.lastError; res(); }); if (p && p.then) p.then(res, res); } catch (e) { res(); } }, 500); });
 });
 var lRemove = L.remove;
 L.remove = function (ids) { [].concat(ids).forEach(function (i) { tell({ __pb: 'closetab', id: i }); }); return lRemove(ids); };
