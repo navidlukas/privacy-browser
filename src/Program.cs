@@ -46,6 +46,9 @@ namespace PrivacyBrowser
 
             Settings = Settings.Load(Path.Combine(AppDir, "settings.ini"));
 
+            // A downloaded update still waiting (the last close could not install it): install it, then reopen.
+            if (old == 0 && !PrivateMode && Updater.Install(true)) return;
+
             // Remove leftovers from a previous run that crashed, then create this run's folder.
             CleanStaleSessions();
             SessionDir = Path.Combine(DataRoot, "Session-" + Process.GetCurrentProcess().Id);
@@ -79,13 +82,17 @@ namespace PrivacyBrowser
             SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
             OpenWindow(startUrl);
             if (Settings.Dns == "fastest") UpdateFastestDns(3000);
+            Updater.Start();
             Application.Run();
             SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
             LocalProxy.Stop();
             AutoDpi.Stop();
 
             DeleteSession();
+            if (!restarting) Updater.Install(false);   // a downloaded update goes in now that the browser has closed
         }
+
+        static bool restarting;
 
         static void ShowError(Exception ex)
         {
@@ -114,6 +121,7 @@ namespace PrivacyBrowser
                     "--after=" + Process.GetCurrentProcess().Id + (privateMode ? " --private" : "")) { UseShellExecute = false });
             }
             catch { }
+            restarting = true;
             ExitAll();
         }
 
@@ -351,6 +359,7 @@ namespace PrivacyBrowser
         public string Home = "search";         // search | blank | custom
         public string HomeCustom = "";
         public string TranslateTo = "en";     // Translate: the language pages are translated to
+        public string LastUpdateCheck = "";    // day of the last update check (yyyy-MM-dd, UTC)
         string path;
 
         public static Settings Load(string path)
@@ -377,7 +386,7 @@ namespace PrivacyBrowser
         public void Save()
         {
             lock (this)
-            try { File.WriteAllLines(path, new[] { "engine=" + Engine, "theme=" + Theme, "tracking=" + Tracking, "cookies3p=" + ThirdParty, "fingerprint=" + Fingerprint, "textsize=" + TextSize, "zoom=" + Zoom, "dns=" + Dns, "dnsfastest=" + DnsFastest, "home=" + Home, "homeurl=" + HomeCustom, "translateto=" + TranslateTo, "translatealways=" + string.Join(",", Translator.AlwaysFrom) }); } catch { }
+            try { File.WriteAllLines(path, new[] { "engine=" + Engine, "theme=" + Theme, "tracking=" + Tracking, "cookies3p=" + ThirdParty, "fingerprint=" + Fingerprint, "textsize=" + TextSize, "zoom=" + Zoom, "dns=" + Dns, "dnsfastest=" + DnsFastest, "home=" + Home, "homeurl=" + HomeCustom, "translateto=" + TranslateTo, "translatealways=" + string.Join(",", Translator.AlwaysFrom), "lastupdatecheck=" + LastUpdateCheck }); } catch { }
         }
 
         // Sets one value if it is valid (used by settings.ini and the Settings page). Returns false if not.
@@ -395,6 +404,7 @@ namespace PrivacyBrowser
                 case "dns": if (value != "off" && value != "fastest" && !SecureDns.IsProvider(value)) return false; Dns = value; return true;
                 case "dnsfastest": if (!SecureDns.IsProvider(value)) return false; DnsFastest = value; return true;
                 case "home": if (value != "search" && value != "blank" && value != "custom") return false; Home = value; return true;
+                case "lastupdatecheck": LastUpdateCheck = value ?? ""; return true;
                 case "homeurl": HomeCustom = (value ?? "").Trim(); return true;
                 case "translateto": if (!Translator.IsLanguage(value)) return false; TranslateTo = value; return true;
                 case "translatealways":

@@ -16,6 +16,7 @@ namespace PrivacyBrowser
         {
             new[] { "cloudflare", "Cloudflare", "https://cloudflare-dns.com/dns-query", "1.1.1.1,1.0.0.1" },
             new[] { "quad9", "Quad9 (blocks malware)", "https://dns.quad9.net/dns-query", "9.9.9.9,149.112.112.112" },
+            new[] { "dns4eu", "DNS4EU (EU, blocks malware)", "https://protective.joindns4.eu/dns-query", "86.54.11.1,86.54.11.201" },
             new[] { "adguard", "AdGuard (blocks ads and trackers)", "https://dns.adguard-dns.com/dns-query", "94.140.14.14,94.140.15.15" },
             new[] { "controld", "Control D", "https://freedns.controld.com/p0", "76.76.2.0,76.76.10.0" },
             new[] { "nextdns", "NextDNS", "https://dns.nextdns.io", "45.90.28.0,45.90.30.0" },

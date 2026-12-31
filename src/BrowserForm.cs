@@ -1356,7 +1356,8 @@ namespace PrivacyBrowser
                 "<b>Downloads always ask where to save</b>; nothing is saved automatically.",
                 "<b>Translate</b> (translate icon in the address bar, or right-click a page): like Edge, choose the language to translate from and to. The page's text is sent to Google Translate only when you translate, and translated in place; Show original switches back. The page's language is read from the page itself, without sending anything. Your \"translate to\" language and \"Always translate pages from ...\" languages are saved in settings.ini (only language codes, no pages or history).",
                 "<b>No background reporting:</b> link-tracking pings, sync and domain reliability reports are turned off.",
-                "<b>Only browser settings are saved</b> (settings.ini next to the app): search engine, home page, tracking prevention, third-party cookies, fingerprinting protection, Secure DNS, text size, page zoom and theme. No browsing data.",
+                "<b>Only browser settings are saved</b> (settings.ini next to the app): search engine, home page, tracking prevention, third-party cookies, fingerprinting protection, Secure DNS, text size, page zoom and theme, plus the day of the last update check. No browsing data.",
+                "<b>Updates:</b> once a day the browser checks github.com/navidlukas/privacy-browser for a newer version (through Secure DNS). A newer version is downloaded silently, its SHA-256 checked, and installed when you close the browser. Your settings and extensions are kept.",
                 "<b>Browser version:</b> " + Application.ProductVersion + " &nbsp;·&nbsp; <b>Engine:</b> Microsoft Edge WebView2 " + System.Net.WebUtility.HtmlEncode(engineVersion)
             };
             var sb = new System.Text.StringBuilder();
