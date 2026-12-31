@@ -394,6 +394,45 @@ if (isBg) {
     remove: function (ids) { return ask('remove', [ids]); }
   };
 }
+// chrome.windows.create: the engine opens the window but answers with nothing.
+// Find the window it opened (by its address) and answer with that, as Edge does.
+var cw = chrome.windows;
+if (cw && typeof cw.create === 'function' && typeof cw.getAll === 'function') {
+  var nCreate = cw.create, nGetAll = cw.getAll;
+  var all = function () { return new Promise(function (res) { try { var p = nGetAll.call(cw, { populate: true }, function (r) { void rt.lastError; res(r || []); }); if (p && p.then) p.then(res, function () { res([]); }); } catch (e) { res([]); } }); };
+  over(cw, 'create', function (data) {
+    data = data || {};
+    var want = [].concat(data.url || []).map(function (u) { try { return new URL(u, 'chrome-extension://' + rt.id + '/').href; } catch (e) { return String(u); } });
+    var strip = function (u) { return String(u || '').split('#')[0]; };
+    return all().then(function (before) {
+      var known = {};
+      before.forEach(function (w) { known[w.id] = 1; });
+      return new Promise(function (res) {
+        var done = false;
+        try {
+          var p = nCreate.call(cw, data, function (w) { void rt.lastError; if (w && typeof w.id === 'number') { done = true; res(w); } });
+          if (p && p.then) p.then(function (w) { if (!done && w && typeof w.id === 'number') { done = true; res(w); } }, function () {});
+        } catch (e) {}
+        var tries = 0;
+        (function look() {
+          if (done) return;
+          all().then(function (now) {
+            if (done) return;
+            var hit = null;
+            now.forEach(function (w) {
+              if (hit || known[w.id]) return;
+              var urls = (w.tabs || []).map(function (t) { return strip(t.url || t.pendingUrl); });
+              if (!want.length || want.some(function (u) { return urls.indexOf(strip(u)) >= 0; })) hit = w;
+            });
+            if (hit) { done = true; res(hit); }
+            else if (++tries < 40) setTimeout(look, 100);
+            else { done = true; res(undefined); }
+          });
+        })();
+      });
+    });
+  });
+}
 over(ct, 'query', L.query);
 over(ct, 'get', L.get);
 over(ct, 'sendMessage', L.send);
