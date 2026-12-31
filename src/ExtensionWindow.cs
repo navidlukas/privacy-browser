@@ -51,6 +51,14 @@ namespace PrivacyBrowser
                 if (win.IsDisposed) return null;
                 core.DocumentTitleChanged += (s, e) => { if (!win.IsDisposed) win.Text = string.IsNullOrEmpty(core.DocumentTitle) ? "Extension" : core.DocumentTitle; };
                 core.WindowCloseRequested += (s, e) => win.BeginInvoke((Action)win.Close);
+                // The extension closed this window (its page asks the browser, as window.close cannot close it).
+                core.WebMessageReceived += (s, e) =>
+                {
+                    string m = null;
+                    try { m = e.TryGetWebMessageAsString(); } catch { }
+                    if (m == "pb:close" && (e.Source ?? "").StartsWith("chrome-extension://", StringComparison.OrdinalIgnoreCase))
+                        win.BeginInvoke((Action)win.Close);
+                };
                 // A page opened as an extension's window can be laid out for the wrong size until the window
                 // changes size: nudge it once it has loaded, so its content shows (Bitwarden's passkey window).
                 core.NavigationCompleted += (s, e) => win.Nudge();

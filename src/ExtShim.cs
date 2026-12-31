@@ -445,7 +445,7 @@ var lRemove = L.remove;
 L.remove = function (ids) { [].concat(ids).forEach(function (i) { tell({ __pb: 'closetab', id: i }); }); return lRemove(ids); };
 if (!isBg) pomAdd.call(pom, function (m) {
   if (!m || (m.__pb !== 'closewin' && m.__pb !== 'closetab')) return;
-  var close = function (x) { if (x && x.id === m.id) try { window.close(); } catch (e) {} };
+  var close = function (x) { if (!x || x.id !== m.id) return; try { if (window.chrome && chrome.webview) chrome.webview.postMessage('pb:close'); } catch (e) {} try { window.close(); } catch (e) {} };
   try { if (m.__pb === 'closewin') chrome.windows.getCurrent(function (w) { void rt.lastError; close(w); }); else ct.getCurrent(function (t) { void rt.lastError; close(t); }); } catch (e) {}
 });
 over(ct, 'query', L.query);
