@@ -433,6 +433,21 @@ if (cw && typeof cw.create === 'function' && typeof cw.getAll === 'function') {
     });
   });
 }
+// Closing an extension window or tab: the engine cannot close windows the browser made for it,
+// so the page itself is asked to close (window.close works for windows opened for it).
+var cwRem = cw && cw.remove, ctRem = N.remove;
+var tell = function (m) { try { rt.sendMessage(m, function () { void rt.lastError; }); } catch (e) {} };
+if (cwRem) over(cw, 'remove', function (id) {
+  tell({ __pb: 'closewin', id: id });
+  return new Promise(function (res) { try { var p = cwRem.call(cw, id, function () { void rt.lastError; res(); }); if (p && p.then) p.then(res, res); } catch (e) { res(); } });
+});
+var lRemove = L.remove;
+L.remove = function (ids) { [].concat(ids).forEach(function (i) { tell({ __pb: 'closetab', id: i }); }); return lRemove(ids); };
+if (!isBg) pomAdd.call(pom, function (m) {
+  if (!m || (m.__pb !== 'closewin' && m.__pb !== 'closetab')) return;
+  var close = function (x) { if (x && x.id === m.id) try { window.close(); } catch (e) {} };
+  try { if (m.__pb === 'closewin') chrome.windows.getCurrent(function (w) { void rt.lastError; close(w); }); else ct.getCurrent(function (t) { void rt.lastError; close(t); }); } catch (e) {}
+});
 over(ct, 'query', L.query);
 over(ct, 'get', L.get);
 over(ct, 'sendMessage', L.send);

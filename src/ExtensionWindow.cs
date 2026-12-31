@@ -51,6 +51,10 @@ namespace PrivacyBrowser
                 if (win.IsDisposed) return null;
                 core.DocumentTitleChanged += (s, e) => { if (!win.IsDisposed) win.Text = string.IsNullOrEmpty(core.DocumentTitle) ? "Extension" : core.DocumentTitle; };
                 core.WindowCloseRequested += (s, e) => win.BeginInvoke((Action)win.Close);
+                // A page opened as an extension's window can be laid out for the wrong size until the window
+                // changes size: nudge it once it has loaded, so its content shows (Bitwarden's passkey window).
+                core.NavigationCompleted += (s, e) => win.Nudge();
+                core.DOMContentLoaded += (s, e) => win.Nudge();
                 core.NewWindowRequested += async (s, e) =>
                 {
                     if (e.Uri != null && e.Uri.StartsWith("chrome-extension://", StringComparison.OrdinalIgnoreCase))
@@ -70,6 +74,18 @@ namespace PrivacyBrowser
             {
                 if (!win.IsDisposed) win.Close();
                 return null;
+            }
+        }
+
+        async void Nudge()
+        {
+            foreach (int ms in new[] { 50, 400, 1200 })
+            {
+                await Task.Delay(ms);
+                if (IsDisposed || WindowState != FormWindowState.Normal) return;
+                var size = ClientSize;
+                ClientSize = new Size(size.Width + 1, size.Height);
+                ClientSize = size;
             }
         }
 
