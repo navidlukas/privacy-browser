@@ -546,7 +546,7 @@ namespace PrivacyBrowser
                 string h = HostOf(t.Core?.Source);
                 if (h == null || SiteOfHost(h) != SiteOfHost(host)) continue;   // site choices cover the whole site
                 await RefreshScript(t);
-                t.Core?.Reload();
+                try { t.Core?.Reload(); } catch { }   // the tab may have closed meanwhile
             }
         }
 
@@ -665,7 +665,7 @@ namespace PrivacyBrowser
             foreach (var i in Extensions.Loaded.Values)
             {
                 n++;
-                string key = Enc(System.IO.Path.GetFileName(i.Folder));
+                string key = Enc(System.IO.Path.GetFileName(i.Folder).Replace("\\", "\\\\").Replace("'", "\\'"));   // inside a script string
                 sb.Append("<section><div class='row'>");
                 if (i.Icon != null)
                     using (var ms = new MemoryStream()) { i.Icon.Save(ms, System.Drawing.Imaging.ImageFormat.Png); sb.Append("<img alt='' src='data:image/png;base64," + Convert.ToBase64String(ms.ToArray()) + "'>"); }
@@ -684,7 +684,6 @@ namespace PrivacyBrowser
                       "<a href='https://microsoftedge.microsoft.com/addons/Microsoft-Edge-Extensions-Home' target='_blank'>Edge Add-ons</a> " +
                       "and click <b>Add to Privacy Browser</b> in the address bar, or paste its link here:</p>" +
                       "<div class='row'><input id='l' placeholder='https://chromewebstore.google.com/detail/...'><button onclick=\"send('ext-add',document.getElementById('l').value)\">Add</button></div></section>");
-            sb.Append("<p class='dim small'>Note: an extension's panel cannot see which tab you are on (a limit of the browser engine), so panel buttons for \"this site\" may not work. What extensions do inside pages works.</p>");
             sb.Append("<script>function send(k,v){chrome.webview.postMessage(k+'='+v)}" +
                       "function confirmRemove(b){if(b.dataset.c)return true;b.dataset.c=1;b.textContent='Click again to remove';return false}</script></main></body></html>");
             return sb.ToString();
@@ -704,9 +703,13 @@ namespace PrivacyBrowser
             string folder = System.IO.Path.Combine(Extensions.Dir, value);
             if (value.IndexOfAny(new[] { '\\', '/', '.' }) >= 0 || !Extensions.Loaded.ContainsKey(folder)) return;
             var info = Extensions.Loaded[folder];
-            if (key == "ext-pin") Extensions.SetPinned(folder, !info.Pinned);
-            else if (key == "ext-on" || key == "ext-off") await Extensions.SetEnabled(folder, key == "ext-on");
-            else if (key == "ext-remove") await Extensions.Remove(folder);
+            try
+            {
+                if (key == "ext-pin") Extensions.SetPinned(folder, !info.Pinned);
+                else if (key == "ext-on" || key == "ext-off") await Extensions.SetEnabled(folder, key == "ext-on");
+                else if (key == "ext-remove") await Extensions.Remove(folder);
+            }
+            catch (Exception ex) { Notify(address, "That did not work: " + ex.Message); }
         }
 
         // ---------- AutoDPI (see AutoDpi.cs) ----------

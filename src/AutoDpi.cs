@@ -72,8 +72,12 @@ namespace PrivacyBrowser
             Port = FreePort();
             Run();
             // If ByeDPI cannot start (for example blocked by antivirus), browse directly instead.
-            Thread.Sleep(300);
-            lock (gate) if (main == null || main.HasExited) { stopping = true; Kill(main); main = null; Port = 0; }
+            // Checked in the background, so the window does not wait for it.
+            Task.Run(() =>
+            {
+                Thread.Sleep(300);
+                lock (gate) if (main == null || main.HasExited) { stopping = true; Kill(main); main = null; Port = 0; }
+            });
         }
 
         public static void Stop()

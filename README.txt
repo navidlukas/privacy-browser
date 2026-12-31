@@ -19,7 +19,7 @@ PRIVACY
   their own settings and your choices in Extensions\Data\ (never browsing data).
   Puzzle icon inside the address bar (right of the lock): each extension has its own On / Off switch for that site (e.g. uBlock off on Gmail,
   Bitwarden on); forgotten on exit like all site choices.
-  Engine limit: an extension's panel cannot see which tab you are on.
+  Extension panels and windows see the tab you are on (the browser adds this for them).
 - The engine's working folder is App\Data\Session-<id>. On close its files are overwritten
   with zeros, then deleted. Only settings.ini (browser settings) stays.
   If the browser ever crashes, leftovers are deleted on the next start.

@@ -65,9 +65,11 @@ namespace PrivacyBrowser
             }
 
             // The window opens straight away; the engine starts once saved extension settings are in place.
+            // After the fire / spy button it waits only until the old browser has saved them (not for its whole clean-up);
+            // private mode has none to wait for.
             engineReady = Task.Run(() =>
             {
-                if (old > 0) try { using (var p = Process.GetProcessById(old)) p.WaitForExit(15000); } catch { }
+                if (old > 0 && !PrivateMode) WaitForSaved(old);
                 if (!PrivateMode) Extensions.Restore();
             });
             // Extensions act on sessions through any tab of them that is still open.
@@ -79,9 +81,11 @@ namespace PrivacyBrowser
             };
             AutoDpi.Start();
             LocalProxy.Start();
+            // While the engine starts: open the Secure DNS connection and look up the search engine, so the first page does not wait.
+            Task.Run(async () => { try { await SecureDns.Resolve(new Uri(Settings.EngineHome).Host); } catch { } });
             SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
             OpenWindow(startUrl);
-            if (Settings.Dns == "fastest") UpdateFastestDns(3000);
+            if (Settings.Dns == "fastest" && Settings.DnsFastestDay != DateTime.UtcNow.ToString("yyyy-MM-dd")) UpdateFastestDns(20000);   // once a day
             Updater.Start();
             Application.Run();
             SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
@@ -93,6 +97,23 @@ namespace PrivacyBrowser
         }
 
         static bool restarting;
+
+        static string SavedEvent(int pid) { return "Local\\PrivacyBrowser-saved-" + pid; }
+
+        // Waits (at most 15 s) until the old browser has saved extension settings, or has closed.
+        static void WaitForSaved(int pid)
+        {
+            try
+            {
+                using (var ev = new EventWaitHandle(false, EventResetMode.ManualReset, SavedEvent(pid)))
+                using (var p = Process.GetProcessById(pid))
+                {
+                    var sw = Stopwatch.StartNew();
+                    while (!ev.WaitOne(100) && !p.HasExited && sw.ElapsedMilliseconds < 15000) { }
+                }
+            }
+            catch { }
+        }
 
         static void ShowError(Exception ex)
         {
@@ -118,7 +139,7 @@ namespace PrivacyBrowser
                 Native.AllowSetForegroundWindow(-1);   // let the new window come to the front
                 // The new browser waits until this one has saved extension settings and closed.
                 Process.Start(new ProcessStartInfo(Application.ExecutablePath,
-                    "--after=" + Process.GetCurrentProcess().Id + (privateMode ? " --private" : "")) { UseShellExecute = false });
+                    "--after=" + Process.GetCurrentProcess().Id + (privateMode ? " --private" : "")) { UseShellExecute = false })?.Dispose();
             }
             catch { }
             restarting = true;
@@ -248,7 +269,7 @@ namespace PrivacyBrowser
             {
                 await Task.Delay(delayMs);
                 string key = await SecureDns.FindFastest();
-                if (key != null) { Settings.DnsFastest = key; Settings.Save(); }
+                if (key != null) { Settings.DnsFastest = key; Settings.DnsFastestDay = DateTime.UtcNow.ToString("yyyy-MM-dd"); Settings.Save(); }
             }
             catch { }
         }
@@ -279,6 +300,7 @@ namespace PrivacyBrowser
                 try { using (var p = Process.GetProcessById(pid)) p.WaitForExit(5000); } catch { }
             }
             if (!PrivateMode) Extensions.Save();   // only the extensions' own settings, before everything else is wiped
+            try { using (var ev = new EventWaitHandle(false, EventResetMode.ManualReset, SavedEvent(Process.GetCurrentProcess().Id))) ev.Set(); } catch { }
             for (int i = 0; i < 20 && Directory.Exists(SessionDir); i++)
             {
                 try
@@ -359,7 +381,8 @@ namespace PrivacyBrowser
         public string Home = "search";         // search | blank | custom
         public string HomeCustom = "";
         public string TranslateTo = "en";     // Translate: the language pages are translated to
-        public string LastUpdateCheck = "";    // day of the last update check (yyyy-MM-dd, UTC)
+        public string LastUpdateCheck = "";
+        public string DnsFastestDay = "";      // day the Fastest DNS check last ran (yyyy-MM-dd, UTC)    // day of the last update check (yyyy-MM-dd, UTC)
         string path;
 
         public static Settings Load(string path)
@@ -386,7 +409,7 @@ namespace PrivacyBrowser
         public void Save()
         {
             lock (this)
-            try { File.WriteAllLines(path, new[] { "engine=" + Engine, "theme=" + Theme, "tracking=" + Tracking, "cookies3p=" + ThirdParty, "fingerprint=" + Fingerprint, "textsize=" + TextSize, "zoom=" + Zoom, "dns=" + Dns, "dnsfastest=" + DnsFastest, "home=" + Home, "homeurl=" + HomeCustom, "translateto=" + TranslateTo, "translatealways=" + string.Join(",", Translator.AlwaysFrom), "lastupdatecheck=" + LastUpdateCheck }); } catch { }
+            try { File.WriteAllLines(path, new[] { "engine=" + Engine, "theme=" + Theme, "tracking=" + Tracking, "cookies3p=" + ThirdParty, "fingerprint=" + Fingerprint, "textsize=" + TextSize, "zoom=" + Zoom, "dns=" + Dns, "dnsfastest=" + DnsFastest, "home=" + Home, "homeurl=" + HomeCustom, "translateto=" + TranslateTo, "translatealways=" + string.Join(",", Translator.AlwaysFrom), "lastupdatecheck=" + LastUpdateCheck, "dnsfastestday=" + DnsFastestDay }); } catch { }
         }
 
         // Sets one value if it is valid (used by settings.ini and the Settings page). Returns false if not.
@@ -405,6 +428,7 @@ namespace PrivacyBrowser
                 case "dnsfastest": if (!SecureDns.IsProvider(value)) return false; DnsFastest = value; return true;
                 case "home": if (value != "search" && value != "blank" && value != "custom") return false; Home = value; return true;
                 case "lastupdatecheck": LastUpdateCheck = value ?? ""; return true;
+                case "dnsfastestday": DnsFastestDay = value ?? ""; return true;
                 case "homeurl": HomeCustom = (value ?? "").Trim(); return true;
                 case "translateto": if (!Translator.IsLanguage(value)) return false; TranslateTo = value; return true;
                 case "translatealways":

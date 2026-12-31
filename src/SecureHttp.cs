@@ -39,13 +39,14 @@ namespace PrivacyBrowser
                 {
                     if (c == null) c = await Open(url, ips, timeoutMs);
                     var work = Exchange(c, url, method, body, contentType, accept);
-                    if (await Task.WhenAny(work, Task.Delay(timeoutMs)) != work) { Close(c); throw new TimeoutException(url.Host + " did not answer."); }
+                    // A kept connection that has silently died is noticed after 2 s and replaced (below), not after the full timeout.
+                    if (await Task.WhenAny(work, Task.Delay(reused && attempt == 0 ? Math.Min(timeoutMs, 2000) : timeoutMs)) != work) { Close(c); throw new TimeoutException(url.Host + " did not answer."); }
                     var r = await work;
                     if (r.Item3) Put(key, c); else Close(c);
                     if (r.Item1 / 100 != 2) throw new HttpRequestException(url.Host + " answered " + r.Item1 + ".") { Data = { { "status", r.Item1 }, { "location", r.Item4 ?? "" } } };
                     return r.Item2;
                 }
-                catch (Exception ex) when (reused && attempt == 0 && !(ex is TimeoutException) && !(ex is HttpRequestException))
+                catch (Exception ex) when (reused && attempt == 0 && !(ex is HttpRequestException))
                 {
                     Close(c);   // the server had closed the kept connection: once more on a new one
                 }
@@ -78,7 +79,7 @@ namespace PrivacyBrowser
                 while (st.Count > 0)
                 {
                     var c = st.Pop();
-                    if ((DateTime.UtcNow - c.Used).TotalSeconds < 30) return c;
+                    if ((DateTime.UtcNow - c.Used).TotalSeconds < 120) return c;   // kept 2 minutes: no new secure handshake after a short pause
                     Close(c);
                 }
                 return null;

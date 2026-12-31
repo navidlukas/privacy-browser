@@ -37,7 +37,8 @@ function fixed(obj, name, value) {
   if (!d || !d.get) return;
   Object.defineProperty(obj, name, { get: disguise(d.get, function () { return value; }), configurable: true, enumerable: d.enumerable });
 }
-function noise(data) { for (var i = 0; i < data.length; i += 4) if (h(i >> 2) % 13 === 0) data[i] ^= 1; return data; }
+// About 1 pixel in 13 changes; only those are worked out (fast even for large canvases).
+function noise(data) { var n = data.length >> 2; for (var p = h(1) % 13; p < n; p += 1 + h(p) % 25) data[p << 2] ^= 1; return data; }
 
 // Canvas
 var getImageData = CanvasRenderingContext2D.prototype.getImageData;

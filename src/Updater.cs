@@ -107,7 +107,7 @@ namespace PrivacyBrowser
                 File.Copy(Path.Combine(staged, "updater.exe"), runner, true);
                 Process.Start(new ProcessStartInfo(runner,
                     "--pid " + Process.GetCurrentProcess().Id + " --app \"" + Program.AppDir.TrimEnd('\\') + "\" --staged \"" + staged +
-                    "\" --update \"" + Dir + "\"" + (relaunch ? " --relaunch" : "")) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Dir });
+                    "\" --update \"" + Dir + "\"" + (relaunch ? " --relaunch" : "")) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Dir })?.Dispose();
                 return true;
             }
             catch { Clean(true); return false; }

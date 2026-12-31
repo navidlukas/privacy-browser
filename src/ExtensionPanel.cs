@@ -71,11 +71,12 @@ namespace PrivacyBrowser
             if (fitting) return;
             fitting = true;
             Size last = Size.Empty;
+            int still = 0;   // checks in a row without a size change: then checked once a second
             for (int tick = 0; !IsDisposed; tick++)
             {
                 try
                 {
-                    await System.Threading.Tasks.Task.Delay(tick == 0 ? 80 : 300);
+                    await System.Threading.Tasks.Task.Delay(tick == 0 ? 80 : still > 6 ? 1000 : 300);
                     if (IsDisposed || view.CoreWebView2 == null) return;
                     var parts = (await view.CoreWebView2.ExecuteScriptAsync(Measure)).Trim('"').Split(',');
                     int w, h;
@@ -87,8 +88,10 @@ namespace PrivacyBrowser
                     {
                         var size = new Size((int)(Math.Min(Math.Max(w, 160), 800) * scale) + 2, (int)(Math.Min(Math.Max(h, 60), 600) * scale) + 2);
                         if (IsDisposed) return;
-                        if (Math.Abs(size.Width - last.Width) > 2 || Math.Abs(size.Height - last.Height) > 2)
+                        if (Math.Abs(size.Width - last.Width) <= 2 && Math.Abs(size.Height - last.Height) <= 2) still++;
+                        else
                         {
+                            still = 0;
                             last = size;
                             ClientSize = size;
                             Location = new Point(anchor.X - Width, anchor.Y);

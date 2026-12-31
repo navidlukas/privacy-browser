@@ -42,7 +42,18 @@ namespace PrivacyBrowser
         static readonly System.Collections.Generic.Dictionary<string, Tuple<Task<IPAddress>, DateTime>> cache =
             new System.Collections.Generic.Dictionary<string, Tuple<Task<IPAddress>, DateTime>>(StringComparer.OrdinalIgnoreCase);
 
+        static readonly HashSet<string> refreshing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public static void ClearCache() { lock (cache) cache.Clear(); }
+
+        // Keeps the list of looked-up names from growing all session: answers too old to reuse are dropped.
+        static void Prune(DateTime now)
+        {
+            var old = new List<string>();
+            foreach (var kv in cache) if (kv.Value.Item2.AddHours(1) < now || kv.Value.Item1.IsFaulted) old.Add(kv.Key);
+            foreach (var k in old) cache.Remove(k);
+            if (cache.Count > 3000) cache.Clear();
+        }
 
         // A website name's address through the Secure DNS provider in use (Windows DNS if Off).
         // IPv4 first, IPv6 if the site has no IPv4. No fallback to Windows DNS when the provider fails.
@@ -52,11 +63,26 @@ namespace PrivacyBrowser
             lock (cache)
             {
                 Tuple<Task<IPAddress>, DateTime> hit;
-                if (cache.TryGetValue(key, out hit) && hit.Item2 > DateTime.UtcNow && !hit.Item1.IsFaulted &&
-                    !(hit.Item1.IsCompleted && hit.Item1.Result == null))
+                var now = DateTime.UtcNow;
+                bool good = cache.TryGetValue(key, out hit) && !hit.Item1.IsFaulted && !(hit.Item1.IsCompleted && hit.Item1.Result == null);
+                if (good && hit.Item2 > now) return hit.Item1;
+                // An answer up to an hour old is used straight away while a fresh one is fetched for next time.
+                if (good && hit.Item1.IsCompleted && hit.Item2.AddHours(1) > now)
+                {
+                    if (refreshing.Add(key))
+                        Lookup(Find(Program.Settings.DnsInUse), host).ContinueWith(r =>
+                        {
+                            lock (cache)
+                            {
+                                refreshing.Remove(key);
+                                if (r.Status == TaskStatus.RanToCompletion && r.Result != null) cache[key] = Tuple.Create(r, DateTime.UtcNow.AddMinutes(5));
+                            }
+                        });
                     return hit.Item1;
+                }
                 var t = Lookup(Find(Program.Settings.DnsInUse), host);
-                cache[key] = Tuple.Create(t, DateTime.UtcNow.AddMinutes(5));
+                if (cache.Count > 3000) Prune(now);
+                cache[key] = Tuple.Create(t, now.AddMinutes(5));
                 return t;
             }
         }
