@@ -701,7 +701,9 @@ namespace PrivacyBrowser
                 return;
             }
             string folder = System.IO.Path.Combine(Extensions.Dir, value);
-            if (value.IndexOfAny(new[] { '\\', '/', '.' }) >= 0 || !Extensions.Loaded.ContainsKey(folder)) return;
+            // A plain folder name inside Extensions: dots are fine (uBlock-1.62.0), but no "..", slashes or drive letters.
+            if (value.Length == 0 || value.Contains("..") || value.IndexOfAny(new[] { '\\', '/', ':' }) >= 0 ||
+                System.IO.Path.GetFileName(value) != value || !Extensions.Loaded.ContainsKey(folder)) return;
             var info = Extensions.Loaded[folder];
             try
             {
