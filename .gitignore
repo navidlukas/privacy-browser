@@ -1,0 +1,7 @@
+bin/
+obj/
+App/
+Extensions/
+settings.ini
+*.user
+.vs/
